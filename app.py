@@ -7,16 +7,15 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from config import (
-    ENTRY,
-    FORM_URL,
-    HEADER_ROW_INDEX,
-    SBU_ALIAS,
-    SBU_OPTIONS,
-    SHEET_GID,
-    SHEET_NAME,
-    SPREADSHEET_ID,
+import config as cfg
+from config import ENTRY, FORM_URL, SBU_ALIAS, SBU_OPTIONS
+
+DEFAULT_SPREADSHEET_ID = getattr(
+    cfg, "SPREADSHEET_ID", "1HnwbTiM4vmd81bxWivdDBHtR0HH6mYxrhAGAFCv4TfE"
 )
+DEFAULT_SHEET_GID = str(getattr(cfg, "SHEET_GID", "532859123"))
+DEFAULT_SHEET_NAME = getattr(cfg, "SHEET_NAME", "INPUT GITHUB")
+DEFAULT_HEADER_ROW_INDEX = int(getattr(cfg, "HEADER_ROW_INDEX", 3))
 
 PROGRESS_FILE = "progress_eskal.json"
 
@@ -168,12 +167,12 @@ df = None
 if sumber == "Tarik langsung dari Google Sheets":
     c_id, c_gid, c_hdr = st.columns([2, 1, 1])
     with c_id:
-        sheet_id_input = st.text_input("Spreadsheet ID", value=SPREADSHEET_ID)
+        sheet_id_input = st.text_input("Spreadsheet ID", value=DEFAULT_SPREADSHEET_ID)
     with c_gid:
-        gid_input = st.text_input("GID Tab INPUT GITHUB", value=SHEET_GID)
+        gid_input = st.text_input("GID Tab INPUT GITHUB", value=DEFAULT_SHEET_GID)
     with c_hdr:
         header_row_1based = st.number_input(
-            "Baris Header", min_value=1, max_value=20, value=HEADER_ROW_INDEX + 1
+            "Baris Header", min_value=1, max_value=20, value=DEFAULT_HEADER_ROW_INDEX + 1
         )
 
     csv_url = build_csv_url(sheet_id_input, gid_input)
@@ -195,20 +194,28 @@ if sumber == "Tarik langsung dari Google Sheets":
 else:
     c_sheet, c_hdr = st.columns([2, 1])
     with c_sheet:
-        excel_sheet_name = st.text_input("Nama Tab Excel", value=SHEET_NAME)
+        excel_sheet_name = st.text_input("Nama Tab Excel", value=DEFAULT_SHEET_NAME)
     with c_hdr:
         header_row_1based = st.number_input(
-            "Baris Header", min_value=1, max_value=20, value=HEADER_ROW_INDEX + 1, key="hdr_xlsx"
+            "Baris Header",
+            min_value=1,
+            max_value=20,
+            value=DEFAULT_HEADER_ROW_INDEX + 1,
+            key="hdr_xlsx",
         )
     file = st.file_uploader("Upload Excel", type=["xlsx"])
     if file:
         try:
             excel_obj = pd.ExcelFile(file, engine="openpyxl")
             target_sheet = (
-                excel_sheet_name if excel_sheet_name in excel_obj.sheet_names else excel_obj.sheet_names[0]
+                excel_sheet_name
+                if excel_sheet_name in excel_obj.sheet_names
+                else excel_obj.sheet_names[0]
             )
             if excel_sheet_name not in excel_obj.sheet_names:
-                st.warning(f"Tab '{excel_sheet_name}' tidak ditemukan, memakai tab '{target_sheet}'.")
+                st.warning(
+                    f"Tab '{excel_sheet_name}' tidak ditemukan, memakai tab '{target_sheet}'."
+                )
             raw_df = excel_obj.parse(target_sheet, skiprows=int(header_row_1based) - 1)
             df = normalize_columns(raw_df)
         except Exception as e:
