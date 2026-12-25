@@ -5,7 +5,7 @@
 SPREADSHEET_ID = "1HnwbTiM4vmd81bxWivdDBHtR0HH6mYxrhAGAFCv4TfE"
 
 # Ganti SHEET_GID ke gid tab "INPUT GITHUB" (bisa juga diubah langsung di UI Streamlit)
-SHEET_GID = "532859123"
+SHEET_GID = "293271075"
 SHEET_NAME = "INPUT GITHUB"
 HEADER_ROW_INDEX = 3  # Baris ke-4 di Google Sheets (0-based: skip 3 baris atas)
 
