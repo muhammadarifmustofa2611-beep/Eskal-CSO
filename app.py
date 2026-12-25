@@ -7,7 +7,16 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from config import ENTRY, FORM_URL, SBU_ALIAS, SBU_OPTIONS, SHEET_CSV_URL
+from config import (
+    ENTRY,
+    FORM_URL,
+    HEADER_ROW_INDEX,
+    SBU_ALIAS,
+    SBU_OPTIONS,
+    SHEET_GID,
+    SHEET_NAME,
+    SPREADSHEET_ID,
+)
 
 PROGRESS_FILE = "progress_eskal.json"
 
@@ -20,6 +29,13 @@ REQUIRED_COLS = [
     "SBU",
     "Sumber Kanal",
 ]
+
+
+def build_csv_url(spreadsheet_id: str, gid: str) -> str:
+    return (
+        f"https://docs.google.com/spreadsheets/d/{spreadsheet_id.strip()}"
+        f"/export?format=csv&gid={gid.strip()}"
+    )
 
 
 def load_progress():
@@ -40,7 +56,8 @@ def save_progress(row_number):
 def clean(value):
     if pd.isna(value):
         return ""
-    return str(value).strip()
+    val = str(value).strip()
+    return "" if val.lower() == "none" else val
 
 
 def resolve_sbu(raw_value):
@@ -118,8 +135,17 @@ def submit_form(session, payload):
     return False, last_error
 
 
+def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df.columns = [str(c).strip() for c in df.columns]
+    df = df.dropna(how="all")
+    if "No Tiket" in df.columns:
+        df = df[df["No Tiket"].apply(lambda x: clean(x).lower() not in ("", "no tiket"))]
+    return df.reset_index(drop=True)
+
+
 st.set_page_config(page_title="Eskal CSO Importer", layout="wide")
-st.title("Google Sheets (LEMBAR INPUT) → Google Form")
+st.title("Google Sheets (INPUT GITHUB) → Google Form")
 
 col1, col2 = st.columns(2)
 with col1:
@@ -140,25 +166,53 @@ sumber = st.radio(
 
 df = None
 if sumber == "Tarik langsung dari Google Sheets":
+    c_id, c_gid, c_hdr = st.columns([2, 1, 1])
+    with c_id:
+        sheet_id_input = st.text_input("Spreadsheet ID", value=SPREADSHEET_ID)
+    with c_gid:
+        gid_input = st.text_input("GID Tab INPUT GITHUB", value=SHEET_GID)
+    with c_hdr:
+        header_row_1based = st.number_input(
+            "Baris Header", min_value=1, max_value=20, value=HEADER_ROW_INDEX + 1
+        )
+
+    csv_url = build_csv_url(sheet_id_input, gid_input)
+
     col_load, col_refresh = st.columns([1, 1])
     with col_load:
         load_clicked = st.button("Muat Data dari Google Sheets")
     with col_refresh:
         refresh_clicked = st.button("Refresh Data")
 
-    if refresh_clicked:
-        st.session_state["sheet_df"] = pd.read_csv(SHEET_CSV_URL)
-    elif load_clicked and "sheet_df" not in st.session_state:
+    if load_clicked or refresh_clicked:
         try:
-            st.session_state["sheet_df"] = pd.read_csv(SHEET_CSV_URL)
+            raw_df = pd.read_csv(csv_url, skiprows=int(header_row_1based) - 1)
+            st.session_state["sheet_df"] = normalize_columns(raw_df)
         except Exception as e:
             st.error(f"Gagal membaca Google Sheets: {e}")
 
     df = st.session_state.get("sheet_df")
 else:
+    c_sheet, c_hdr = st.columns([2, 1])
+    with c_sheet:
+        excel_sheet_name = st.text_input("Nama Tab Excel", value=SHEET_NAME)
+    with c_hdr:
+        header_row_1based = st.number_input(
+            "Baris Header", min_value=1, max_value=20, value=HEADER_ROW_INDEX + 1, key="hdr_xlsx"
+        )
     file = st.file_uploader("Upload Excel", type=["xlsx"])
     if file:
-        df = pd.read_excel(file, engine="openpyxl")
+        try:
+            excel_obj = pd.ExcelFile(file, engine="openpyxl")
+            target_sheet = (
+                excel_sheet_name if excel_sheet_name in excel_obj.sheet_names else excel_obj.sheet_names[0]
+            )
+            if excel_sheet_name not in excel_obj.sheet_names:
+                st.warning(f"Tab '{excel_sheet_name}' tidak ditemukan, memakai tab '{target_sheet}'.")
+            raw_df = excel_obj.parse(target_sheet, skiprows=int(header_row_1based) - 1)
+            df = normalize_columns(raw_df)
+        except Exception as e:
+            st.error(f"Gagal membaca file Excel: {e}")
 
 if df is not None:
     st.dataframe(df.head(10))
@@ -168,7 +222,6 @@ if df is not None:
         st.error(f"Kolom tidak ditemukan: {missing_cols}")
         st.stop()
 
-    df = df[df["No Tiket"].apply(lambda x: clean(x) != "")].reset_index(drop=True)
     st.write(f"Total Baris Valid : {len(df)}")
 
     manual_sbu_map = {}
