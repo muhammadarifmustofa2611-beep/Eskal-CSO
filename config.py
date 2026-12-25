@@ -2,12 +2,16 @@
 # KONFIGURASI GOOGLE SHEETS & GOOGLE FORM
 # =====================================================
 
-# Link export CSV langsung dari tab LEMBAR INPUT (gid=532859123)
-# Pastikan akses Google Sheet diset: "Siapa saja yang memiliki link -> Pelihat"
+SPREADSHEET_ID = "1HnwbTiM4vmd81bxWivdDBHtR0HH6mYxrhAGAFCv4TfE"
+
+# Isi dengan GID tab "INPUT GITHUB" (bisa juga diubah langsung di UI Streamlit)
+SHEET_GID = "532859123"
+SHEET_NAME = "INPUT GITHUB"
+HEADER_ROW_INDEX = 3  # Baris ke-4 di Google Sheets (0-based: lewati 3 baris atas)
+
 SHEET_CSV_URL = (
-    "https://docs.google.com/spreadsheets/d/"
-    "1HnwbTiM4vmd81bxWivdDBHtR0HH6mYxrhAGAFCv4TfE"
-    "/export?format=csv&gid=532859123"
+    f"https://docs.google.com/spreadsheets/d/{SPREADSHEET_ID}"
+    f"/export?format=csv&gid={SHEET_GID}"
 )
 
 FORM_URL = (
