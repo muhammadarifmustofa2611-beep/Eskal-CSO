@@ -144,7 +144,7 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 st.set_page_config(page_title="Eskal CSO Importer", layout="wide")
-st.title("Google Sheets (INPUT GITHUB) → Google Form")
+st.title("INPUT ESKAL CSO")
 
 col1, col2 = st.columns(2)
 with col1:
